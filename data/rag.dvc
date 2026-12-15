@@ -1,0 +1,6 @@
+outs:
+- md5: 8d5f205fc017def7d9a0994abdb36a09.dir
+  size: 6915607
+  nfiles: 34
+  hash: md5
+  path: rag
