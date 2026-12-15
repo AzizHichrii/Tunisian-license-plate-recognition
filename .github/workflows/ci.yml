@@ -1,5 +1,9 @@
-# CI: lint -> tests (with PostgreSQL/pgvector) -> frontend build -> Docker images build.
-name: CI
+# CI/CD
+#   CI (every push and pull request): lint -> tests (PostgreSQL/pgvector) -> frontend build -> Docker build
+#   CD (push on main only): pull the selected models from DagsHub (DVC), then publish both images to GHCR.
+# Secrets used (Settings > Secrets and variables > Actions): DAGSHUB_USER, DAGSHUB_TOKEN.
+# Without them, CI still runs (model tests are skipped) and CD is skipped with a warning.
+name: CI/CD
 
 on:
   push:
@@ -42,6 +46,8 @@ jobs:
       DATABASE_URL: postgresql://tlpr:tlpr_ci@localhost:5432/tlpr
       JWT_SECRET: ci_only_secret
       VALLEY_WARMUP: "0"          # don't download bge-m3 (2.3 GB) in CI
+      DAGSHUB_USER: ${{ secrets.DAGSHUB_USER }}
+      DAGSHUB_TOKEN: ${{ secrets.DAGSHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -52,9 +58,15 @@ jobs:
       - name: Install dependencies (CPU PyTorch, like the Docker image)
         run: |
           pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          pip install -r requirements-api.txt pytest
-      # Model weights are versioned with DVC (models.dvc). Until a cloud DVC remote exists,
-      # tests that need them are skipped automatically (tests/test_api.py).
+          pip install -r requirements-api.txt pytest dvc
+      - name: Pull model weights from DagsHub (skipped without secrets)
+        if: env.DAGSHUB_TOKEN != ''
+        run: |
+          dvc remote modify dagshub --local auth basic
+          dvc remote modify dagshub --local user "$DAGSHUB_USER"
+          dvc remote modify dagshub --local password "$DAGSHUB_TOKEN"
+          dvc pull -r dagshub models.dvc
+      # Without the weights, tests/test_api.py is skipped automatically.
       - run: pytest -v
 
   frontend:
@@ -98,5 +110,78 @@ jobs:
           build-args: VITE_API_URL=/api
           push: false
           tags: platereco-frontend:ci
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+  deploy:
+    name: Publish images to GHCR (CD)
+    needs: docker
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write             # allows GITHUB_TOKEN to push to ghcr.io
+    env:
+      DAGSHUB_USER: ${{ secrets.DAGSHUB_USER }}
+      DAGSHUB_TOKEN: ${{ secrets.DAGSHUB_TOKEN }}
+      API_IMAGE: ghcr.io/azizhichrii/platereco-api
+      FRONTEND_IMAGE: ghcr.io/azizhichrii/platereco-frontend
+    steps:
+      - name: Check DagsHub credentials
+        id: check
+        run: |
+          if [ -z "$DAGSHUB_TOKEN" ] || [ -z "$DAGSHUB_USER" ]; then
+            echo "::warning::DAGSHUB_USER / DAGSHUB_TOKEN not set: images not published (model weights unavailable)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.ready == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.ready == 'true'
+        with:
+          python-version: "3.11"
+      - name: Pull the selected models from DagsHub (DVC)
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          pip install dvc
+          dvc remote modify dagshub --local auth basic
+          dvc remote modify dagshub --local user "$DAGSHUB_USER"
+          dvc remote modify dagshub --local password "$DAGSHUB_TOKEN"
+          dvc pull -r dagshub models.dvc
+          ls -la models/detection models/ocr
+      - uses: docker/setup-buildx-action@v3
+        if: steps.check.outputs.ready == 'true'
+      - name: Log in to GitHub Container Registry
+        if: steps.check.outputs.ready == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push API image (with the models)
+        if: steps.check.outputs.ready == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.API_IMAGE }}:latest
+            ${{ env.API_IMAGE }}:${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - name: Build and push frontend image
+        if: steps.check.outputs.ready == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          build-args: VITE_API_URL=/api
+          push: true
+          tags: |
+            ${{ env.FRONTEND_IMAGE }}:latest
+            ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
