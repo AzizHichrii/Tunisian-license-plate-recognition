@@ -18,7 +18,7 @@ Details and model comparisons: [`docs/experiments.md`](docs/experiments.md).
 - **Training**: Ultralytics YOLO, PyTorch (CRNN)
 - **API**: FastAPI, PostgreSQL + pgvector, JWT auth
 - **Frontend**: React (Vite), served by Nginx
-- **Ops**: Docker Compose, GitHub Actions (ruff, pytest, frontend build, Docker build)
+- **Ops**: Docker Compose, GitHub Actions CI/CD (ruff, pytest, frontend and Docker builds, images published to GHCR)
 
 ## Project structure
 ```
@@ -42,7 +42,7 @@ python -m venv .venv; .venv\Scripts\activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 pip install -r requirements.txt
 copy .env.example .env          # then fill GEMINI_API_KEY and JWT_SECRET
-dvc pull                        # data + models from the DVC remote
+dvc pull                        # data + models from the default DVC remote (or: dvc pull -r dagshub)
 ```
 
 ## Data pipeline (DVC)
@@ -74,4 +74,27 @@ Website: http://localhost:8080 · API docs: http://localhost:8000/docs · see [`
 ruff check src tests scripts
 pytest
 ```
-CI runs the same checks on every push and pull request (`.github/workflows/ci.yml`).
+## CI/CD
+`.github/workflows/ci.yml` runs on every push and pull request.
+
+| Job | What it does |
+|---|---|
+| `lint` | `ruff check src tests scripts` |
+| `test` | pytest with a PostgreSQL/pgvector service; pulls the model weights from DagsHub when the secrets are set |
+| `frontend` | ESLint + Vite build |
+| `docker` | builds the API and frontend images |
+| `deploy` (push on `main` only) | `dvc pull` the models, then publishes `ghcr.io/azizhichrii/platereco-api` and `ghcr.io/azizhichrii/platereco-frontend` (tags `latest` + commit sha) |
+
+### One-time setup of the online DVC remote (DagsHub)
+1. Sign in to https://dagshub.com with GitHub and connect this repository.
+2. Create a token (User settings > Tokens).
+3. Push data and models to DagsHub (credentials stay in `.dvc/config.local`, never in git):
+```powershell
+dvc remote modify dagshub --local auth basic
+dvc remote modify dagshub --local user <dagshub-username>
+dvc remote modify dagshub --local password <token>
+dvc push -r dagshub
+```
+4. On GitHub: Settings > Secrets and variables > Actions > add `DAGSHUB_USER` and `DAGSHUB_TOKEN`.
+
+Without these secrets, CI still runs (the 6 `/predict` tests are skipped) and the `deploy` job is skipped with a warning.
