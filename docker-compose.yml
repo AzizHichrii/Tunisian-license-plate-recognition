@@ -1,0 +1,52 @@
+name: platereco
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: tlpr
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tlpr_dev}
+      POSTGRES_DB: tlpr
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tlpr -d tlpr"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: .
+    image: platereco-api
+    env_file: .env                     # GEMINI_API_KEY, JWT_SECRET, GEMINI_MODEL...
+    environment:                       # overrides the values from .env
+      DATABASE_URL: postgresql://tlpr:${POSTGRES_PASSWORD:-tlpr_dev}@db:5432/tlpr
+      CORS_ORIGINS: http://localhost:8080
+    volumes:
+      - hf_cache:/app/.cache/huggingface               # bge-m3 downloaded once, kept
+      - ./data/rag/processed:/app/data/rag/processed:ro # chunks, only to (re)build the index
+    ports:
+      - "8000:8000"                    # Swagger: http://localhost:8000/docs
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api
+    image: platereco-frontend
+    ports:
+      - "8080:80"                      # the website: http://localhost:8080
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+    external: true
+    name: tlpr_pgdata                  # reuse the existing database (users, feedbacks, Valley index)
+  hf_cache:

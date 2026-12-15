@@ -1,0 +1,18 @@
+# Runtime dependencies of the API only (no training / notebooks / MLflow / DVC).
+# PyTorch CPU is installed separately in the Dockerfile.
+fastapi
+uvicorn[standard]
+python-multipart
+ultralytics
+opencv-python-headless
+numpy
+pandas
+sqlalchemy
+psycopg[binary]
+pgvector
+bcrypt
+pyjwt
+pydantic[email]
+python-dotenv
+google-genai
+sentence-transformers
