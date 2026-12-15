@@ -10,7 +10,7 @@ from src.api.main import app
 
 pytestmark = pytest.mark.skipif(not Path(settings.det_weights).exists(),
                                 reason="model weights not available")
-TEST_IMG = Path("data/raw/test/images/1001.jpg")
+TEST_IMG = Path("tests/assets/car_1001.jpg")   # small real photo kept in git (65 KB), so CI needs no data
 
 
 @pytest.fixture(scope="module")
