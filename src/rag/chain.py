@@ -1,11 +1,11 @@
 """Valley RAG chain: rewrite question -> retrieve -> answer with citations."""
 import json
+import os
 import re
 import time
 
 from src.rag.llm import generate
 from src.rag.retriever import retrieve
-import os
 
 FAST_MODEL = os.getenv("GEMINI_FAST_MODEL", "gemini-3.1-flash-lite")
 TOP_K = 6

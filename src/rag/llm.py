@@ -32,11 +32,11 @@ def generate(prompt: str, system: str | None = None, temperature: float = 0.2,
     """Return (answer, model_used). Tries the main model, then the fallbacks."""
     config = types.GenerateContentConfig(system_instruction=system, temperature=temperature)
     last_error = None
-    for model in [model or GEMINI_MODEL, *FALLBACKS]:
+    for name in [model or GEMINI_MODEL, *FALLBACKS]:
         for attempt in range(retries + 1):
             try:
-                r = get_client().models.generate_content(model=model, contents=prompt, config=config)
-                return r.text, model
+                r = get_client().models.generate_content(model=name, contents=prompt, config=config)
+                return r.text, name
             except errors.APIError as e:
                 last_error = e
                 if e.code not in RETRYABLE:

@@ -1,6 +1,6 @@
 """Password hashing (bcrypt) and JWT tokens."""
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import bcrypt
 import jwt
@@ -23,7 +23,7 @@ def verify_password(password: str, hashed: str) -> bool:
 def create_token(user_id: int) -> str:
     if not JWT_SECRET:
         raise RuntimeError("JWT_SECRET is missing in .env")
-    payload = {"sub": str(user_id), "exp": datetime.now(timezone.utc) + timedelta(minutes=TOKEN_MINUTES)}
+    payload = {"sub": str(user_id), "exp": datetime.now(UTC) + timedelta(minutes=TOKEN_MINUTES)}
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
 

@@ -20,7 +20,9 @@ DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 
 def set_seed(seed: int) -> None:
-    random.seed(seed); np.random.seed(seed); torch.manual_seed(seed)
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
 
 
 @torch.no_grad()
@@ -51,7 +53,7 @@ def main(cfg_path: str = "configs/ocr.yaml") -> None:
                           shuffle=True, collate_fn=collate)
     val_dl = DataLoader(PlateDataset("val"), batch_size=cfg["batch"], collate_fn=collate)
 
-    model = CRNN(hidden=cfg["hidden"], seq_len=cfg["seq_len"]).to(DEVICE)  
+    model = CRNN(hidden=cfg["hidden"], seq_len=cfg["seq_len"]).to(DEVICE)
     ctc = nn.CTCLoss(blank=0, zero_infinity=True)
     opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"])
     sched = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, mode="min", factor=0.5, patience=5)
