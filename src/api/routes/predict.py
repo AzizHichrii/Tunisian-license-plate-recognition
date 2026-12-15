@@ -22,7 +22,10 @@ def predict(request: Request, file: UploadFile = File(...)):
     if img is None:  # real content check: don't trust the file name/extension
         raise HTTPException(400, "File is not a valid image.")
 
-    result = request.app.state.pipeline.predict(img)
+    pipe = getattr(request.app.state, "pipeline", None)
+    if pipe is None:
+        raise HTTPException(503, "Models not loaded (weights missing: run `dvc pull`).")
+    result = pipe.predict(img)
     for d in result["detections"]:
         d["uncertain"] = d["ocr_confidence"] < settings.uncertain_below
     return PredictResponse(num_plates=len(result["detections"]), **result)

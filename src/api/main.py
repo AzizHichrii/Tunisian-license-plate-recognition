@@ -1,6 +1,7 @@
 """FastAPI app: loads the models once at startup."""
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import numpy as np
 from fastapi import FastAPI
@@ -17,15 +18,20 @@ log = logging.getLogger("uvicorn.error")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()                                                 # create tables if missing
-    pipe = LPRPipeline(settings.det_weights, settings.ocr_weights)
-    pipe.predict(np.zeros((640, 640, 3), np.uint8))           # warm-up YOLO (GPU init)
-    pipe.recognizer.read(np.zeros((40, 160, 3), np.uint8))    # warm-up CRNN
-    app.state.pipeline = pipe
-    try:                                                      # warm-up Valley's encoder (bge-m3)
-        from src.rag.store import embed
-        embed(["warm-up"])
-    except Exception as e:                                    # scan must keep working even if RAG fails
-        log.warning("Valley embedder warm-up failed: %s", e)
+    app.state.pipeline = None
+    if Path(settings.det_weights).exists() and Path(settings.ocr_weights).exists():
+        pipe = LPRPipeline(settings.det_weights, settings.ocr_weights)
+        pipe.predict(np.zeros((640, 640, 3), np.uint8))           # warm-up YOLO (GPU init)
+        pipe.recognizer.read(np.zeros((40, 160, 3), np.uint8))    # warm-up CRNN
+        app.state.pipeline = pipe
+    else:                                                     # auth / feedback / Valley still work
+        log.warning("Model weights not found (run `dvc pull`): /predict disabled")
+    if settings.valley_warmup:
+        try:                                                  # warm-up Valley's encoder (bge-m3)
+            from src.rag.store import embed
+            embed(["warm-up"])
+        except Exception as e:                                # scan must keep working even if RAG fails
+            log.warning("Valley embedder warm-up failed: %s", e)
     yield
 
 
