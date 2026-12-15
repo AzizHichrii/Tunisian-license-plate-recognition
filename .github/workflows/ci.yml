@@ -1,0 +1,102 @@
+# CI: lint -> tests (with PostgreSQL/pgvector) -> frontend build -> Docker images build.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:                      # a new push cancels the previous run of the same branch
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install ruff
+      - run: ruff check src tests scripts
+
+  test:
+    name: Tests (pytest)
+    needs: lint
+    runs-on: ubuntu-latest
+    services:
+      db:                         # same database image as docker-compose
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: tlpr
+          POSTGRES_PASSWORD: tlpr_ci
+          POSTGRES_DB: tlpr
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tlpr -d tlpr"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://tlpr:tlpr_ci@localhost:5432/tlpr
+      JWT_SECRET: ci_only_secret
+      VALLEY_WARMUP: "0"          # don't download bge-m3 (2.3 GB) in CI
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-api.txt
+      - name: Install dependencies (CPU PyTorch, like the Docker image)
+        run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-api.txt pytest
+      # Model weights are versioned with DVC (models.dvc). Until a cloud DVC remote exists,
+      # tests that need them are skipped automatically (tests/test_api.py).
+      - run: pytest -v
+
+  frontend:
+    name: Frontend (eslint + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  docker:
+    name: Docker images build
+    needs: [test, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Empty models folder (weights come from DVC, not git)
+        run: mkdir -p models
+      - name: Build API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: platereco-api:ci
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - name: Build frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          build-args: VITE_API_URL=/api
+          push: false
+          tags: platereco-frontend:ci
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
