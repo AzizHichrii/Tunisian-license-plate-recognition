@@ -4,12 +4,14 @@ from pathlib import Path
 
 import imagehash
 import pandas as pd
+import yaml
 from PIL import Image
 from tqdm import tqdm
 
 RAW = Path("data/raw")
 OUT = Path("data/interim")
-MAX_DIST = 5  # hamming distance: 0 = identical, <=5 = almost identical
+# hamming distance: 0 = identical, <=5 = almost identical (set in params.yaml)
+MAX_DIST = yaml.safe_load(Path("params.yaml").read_text())["dedup"]["max_dist"]
 
 
 def hash_images(folder: Path) -> pd.DataFrame:

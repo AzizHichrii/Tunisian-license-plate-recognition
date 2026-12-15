@@ -1,0 +1,61 @@
+# Data pipeline: raw -> interim -> processed.  Run with `dvc repro`, inspect with `dvc dag`.
+# Model training stays manual (GPU + MLflow server, see README); the selected models are versioned in models.dvc.
+stages:
+  audit:
+    cmd: python -m src.data.audit_raw
+    deps:
+      - src/data/audit_raw.py
+      - data/raw/detection
+      - data/raw/recognition
+    outs:
+      - data/interim/audit_detection.csv
+      - data/interim/audit_recognition.csv
+
+  find_duplicates:
+    cmd: python -m src.data.find_duplicates
+    deps:
+      - src/data/find_duplicates.py
+      - data/raw/detection/images
+      - data/raw/recognition/images
+    params:
+      - dedup.max_dist
+    outs:
+      - data/interim/duplicates_detection.csv
+      - data/interim/duplicates_recognition.csv
+
+  clean:
+    cmd: python -m src.data.clean
+    deps:
+      - src/data/clean.py
+      - data/raw/detection/license_plates_detection_train.csv
+      - data/raw/recognition/license_plates_recognition_train.csv
+      - data/interim/duplicates_detection.csv
+      - data/interim/duplicates_recognition.csv
+    outs:
+      - data/interim/detection_clean.csv
+      - data/interim/detection_removed.csv
+      - data/interim/recognition_clean.csv
+      - data/interim/recognition_removed.csv
+
+  split:
+    cmd: python -m src.data.split
+    deps:
+      - src/data/split.py
+      - data/interim/detection_clean.csv
+      - data/interim/recognition_clean.csv
+    params:
+      - split
+    outs:
+      - data/processed/detection/splits.csv
+      - data/processed/recognition/splits.csv
+
+  export_yolo:
+    cmd: python -m src.data.export_yolo
+    deps:
+      - src/data/export_yolo.py
+      - data/processed/detection/splits.csv
+      - data/raw/detection/images
+    outs:
+      - data/processed/detection/images
+      - data/processed/detection/labels
+      - data/processed/detection/data.yaml

@@ -3,11 +3,13 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import yaml
 
 INT = Path("data/interim")
 OUT = Path("data/processed")
-SEED = 42
-RATIOS = {"train": 0.70, "val": 0.15, "test": 0.15}
+PARAMS = yaml.safe_load(Path("params.yaml").read_text())["split"]
+SEED = PARAMS["seed"]
+RATIOS = PARAMS["ratios"]
 
 
 def split_groups(groups: pd.Series) -> pd.Series:

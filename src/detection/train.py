@@ -1,5 +1,6 @@
 """Train a YOLO plate detector and track everything in MLflow."""
 import argparse
+import hashlib
 import re
 import subprocess
 from pathlib import Path
@@ -17,9 +18,10 @@ def git_commit() -> str:
 
 
 def data_version() -> str:
-    """md5 of data/processed from the DVC 'ticket' file."""
-    dvc = yaml.safe_load(Path("data/processed.dvc").read_text())
-    return dvc["outs"][0]["md5"]
+    """Data version = md5 of the processed outputs recorded by DVC in dvc.lock."""
+    lock = yaml.safe_load(Path("dvc.lock").read_text())["stages"]
+    md5s = [o["md5"] for s in ("split", "export_yolo") for o in lock[s]["outs"]]
+    return hashlib.md5("".join(md5s).encode()).hexdigest()
 
 
 def clean_name(name: str) -> str:

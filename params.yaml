@@ -1,0 +1,10 @@
+# Parameters of the DVC data pipeline (dvc.yaml). Change a value -> `dvc repro` re-runs only what depends on it.
+dedup:
+  max_dist: 5            # perceptual-hash hamming distance: <=5 = near-duplicate
+
+split:
+  seed: 42
+  ratios:
+    train: 0.70
+    val: 0.15
+    test: 0.15

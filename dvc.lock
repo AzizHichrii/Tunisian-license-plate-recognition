@@ -1,0 +1,160 @@
+schema: '2.0'
+stages:
+  audit:
+    cmd: python -m src.data.audit_raw
+    deps:
+    - path: data/raw/detection
+      hash: md5
+      md5: de044efe83587d749f69398b72286f9b.dir
+      size: 97477365
+      nfiles: 901
+    - path: data/raw/recognition
+      hash: md5
+      md5: 56682cdf9f281182e9f51594e8a39ff7.dir
+      size: 4051774
+      nfiles: 901
+    - path: src/data/audit_raw.py
+      hash: md5
+      md5: 0acec9db7f0638e02baf1eb7731a9d58
+      size: 2654
+    outs:
+    - path: data/interim/audit_detection.csv
+      hash: md5
+      md5: a848a23b2bb3f2264e700d49147045ff
+      size: 1857
+    - path: data/interim/audit_recognition.csv
+      hash: md5
+      md5: 858857b992d4e3b50cb896c23840f1ea
+      size: 14
+  find_duplicates:
+    cmd: python -m src.data.find_duplicates
+    deps:
+    - path: data/raw/detection/images
+      hash: md5
+      md5: 91be78c20a560aff4bc9da0c8fe8b1f1.dir
+      size: 97455975
+      nfiles: 900
+    - path: data/raw/recognition/images
+      hash: md5
+      md5: 81ee847b3e21a8f95078d3a398ec6bf4.dir
+      size: 4036956
+      nfiles: 900
+    - path: src/data/find_duplicates.py
+      hash: md5
+      md5: 4de7254a4f6fd0f7635e0e5ab289b645
+      size: 1961
+    params:
+      params.yaml:
+        dedup.max_dist: 5
+    outs:
+    - path: data/interim/duplicates_detection.csv
+      hash: md5
+      md5: 4b7d6541ce03903a0b6a862898f11b12
+      size: 5856
+    - path: data/interim/duplicates_recognition.csv
+      hash: md5
+      md5: cc7da60322337bed886951cabe68a5ba
+      size: 1114
+  clean:
+    cmd: python -m src.data.clean
+    deps:
+    - path: data/interim/duplicates_detection.csv
+      hash: md5
+      md5: 4b7d6541ce03903a0b6a862898f11b12
+      size: 5856
+    - path: data/interim/duplicates_recognition.csv
+      hash: md5
+      md5: cc7da60322337bed886951cabe68a5ba
+      size: 1114
+    - path: data/raw/detection/license_plates_detection_train.csv
+      hash: md5
+      md5: e04d542b64bf8dcbb803d2bc60ec0369
+      size: 21390
+    - path: data/raw/recognition/license_plates_recognition_train.csv
+      hash: md5
+      md5: d4b5bb082e6ff7a58f668f09af1b3848
+      size: 14818
+    - path: src/data/clean.py
+      hash: md5
+      md5: b9919ca0ce6ad6915cde47011c75ee0c
+      size: 1311
+    outs:
+    - path: data/interim/detection_clean.csv
+      hash: md5
+      md5: 1141cbd76809f554b615de8e6df979f1
+      size: 20603
+    - path: data/interim/detection_removed.csv
+      hash: md5
+      md5: 50da378a581152eeff76bab96fe23ecc
+      size: 875
+    - path: data/interim/recognition_clean.csv
+      hash: md5
+      md5: 801d7b64d0610f4e4f359157f6054c84
+      size: 15506
+    - path: data/interim/recognition_removed.csv
+      hash: md5
+      md5: a3ff467f359420f7eef0ce1a1bb826fe
+      size: 167
+  split:
+    cmd: python -m src.data.split
+    deps:
+    - path: data/interim/detection_clean.csv
+      hash: md5
+      md5: 1141cbd76809f554b615de8e6df979f1
+      size: 20603
+    - path: data/interim/recognition_clean.csv
+      hash: md5
+      md5: 801d7b64d0610f4e4f359157f6054c84
+      size: 15506
+    - path: src/data/split.py
+      hash: md5
+      md5: ec15fa0fa5c2ad12360de72b5bcbf592
+      size: 1580
+    params:
+      params.yaml:
+        split:
+          seed: 42
+          ratios:
+            train: 0.7
+            val: 0.15
+            test: 0.15
+    outs:
+    - path: data/processed/detection/splits.csv
+      hash: md5
+      md5: 887dc27d47f4f048296a917c44493468
+      size: 25227
+    - path: data/processed/recognition/splits.csv
+      hash: md5
+      md5: e3ea009790381ba65100219a3d0420de
+      size: 20447
+  export_yolo:
+    cmd: python -m src.data.export_yolo
+    deps:
+    - path: data/processed/detection/splits.csv
+      hash: md5
+      md5: 887dc27d47f4f048296a917c44493468
+      size: 25227
+    - path: data/raw/detection/images
+      hash: md5
+      md5: 91be78c20a560aff4bc9da0c8fe8b1f1.dir
+      size: 97455975
+      nfiles: 900
+    - path: src/data/export_yolo.py
+      hash: md5
+      md5: 933f04b2351a73f584bc7359a32751da
+      size: 1703
+    outs:
+    - path: data/processed/detection/data.yaml
+      hash: md5
+      md5: b1b12c4cfb58a2881509f267a3dbc19b
+      size: 165
+    - path: data/processed/detection/images
+      hash: md5
+      md5: 3c3523f309d21384bc697032a3c4fac3.dir
+      size: 90415671
+      nfiles: 832
+    - path: data/processed/detection/labels
+      hash: md5
+      md5: e62e528912c546afc2993b10884a7c82.dir
+      size: 208266
+      nfiles: 835
