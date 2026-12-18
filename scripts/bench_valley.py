@@ -28,6 +28,7 @@ def main() -> None:
 
     for cand in CANDIDATES:
         with mlflow.start_run(run_name=f"answer_{cand}"):
+            mlflow.set_tags({"task": "rag", "stage": "experiment", "author": "Ahmed"})
             mlflow.log_params({"answer_model": cand, "rewrite_model": FAST_MODEL,
                                "top_k": 6, "git_commit": git_commit()})
             for lang, q in QUESTIONS:

@@ -60,6 +60,7 @@ def main(cfg_path: str = "configs/ocr.yaml") -> None:
     mlflow.set_tracking_uri(MLFLOW_URI)
     mlflow.set_experiment(cfg["experiment"])
     with mlflow.start_run(run_name=run_name):
+        mlflow.set_tags({"task": "ocr", "stage": "experiment", "author": "Ahmed"})
         mlflow.log_params({**cfg, "git_commit": git_commit(), "data_md5": data_version(),
                            "params_M": round(sum(p.numel() for p in model.parameters()) / 1e6, 2)})
 

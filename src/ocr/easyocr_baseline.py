@@ -49,6 +49,7 @@ def main() -> None:
     mlflow.set_tracking_uri(MLFLOW_URI)
     mlflow.set_experiment("TLPR_OCR")
     with mlflow.start_run(run_name="easyocr_baseline"):
+        mlflow.set_tags({"task": "ocr", "stage": "experiment", "author": "Ahmed"})
         mlflow.log_params({"engine": "easyocr", "lang": "en", "allowlist": "digits",
                            "split": SPLIT, "git_commit": git_commit(),
                            "data_md5": data_version()})

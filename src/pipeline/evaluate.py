@@ -51,6 +51,7 @@ def main() -> None:
     mlflow.set_tracking_uri(MLFLOW_URI)
     mlflow.set_experiment("TLPR_End_To_End")
     with mlflow.start_run(run_name="final_test_eval"):
+        mlflow.set_tags({"task": "end_to_end", "stage": "experiment", "author": "Ahmed"})
         mlflow.log_params({"detector": DET_WEIGHTS, "ocr": OCR_WEIGHTS, "split": "test",
                            "git_commit": git_commit(), "data_md5": data_version()})
         det = eval_detection()

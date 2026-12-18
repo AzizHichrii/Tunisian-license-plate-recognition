@@ -40,6 +40,7 @@ def main(cfg_path: str, epochs: int | None, model_name: str | None = None) -> No
     mlflow.set_experiment(cfg["experiment"])
 
     with mlflow.start_run(run_name=run_name):
+        mlflow.set_tags({"task": "detection", "stage": "experiment", "author": "Ahmed"})
         mlflow.log_params(cfg)
         mlflow.log_params({"git_commit": git_commit(), "data_md5": data_version()})
 

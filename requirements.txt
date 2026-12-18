@@ -11,6 +11,7 @@ dvc
 # pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 ultralytics
 mlflow
+prefect
 fastapi
 uvicorn[standard]
 python-multipart
@@ -23,3 +24,4 @@ sqlalchemy
 bcrypt
 pyjwt
 pydantic[email]
+prometheus-fastapi-instrumentator

@@ -4,6 +4,7 @@ import numpy as np
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 
 from src.api.config import settings
+from src.api.monitoring import record_prediction
 from src.api.schemas import PredictResponse
 
 router = APIRouter(tags=["inference"])
@@ -28,4 +29,5 @@ def predict(request: Request, file: UploadFile = File(...)):
     result = pipe.predict(img)
     for d in result["detections"]:
         d["uncertain"] = d["ocr_confidence"] < settings.uncertain_below
+    record_prediction(result)
     return PredictResponse(num_plates=len(result["detections"]), **result)

@@ -61,6 +61,10 @@ python -m src.detection.train --model yolo11n.pt
 python -m src.ocr.train
 python -m src.pipeline.evaluate          # one-time test evaluation
 ```
+Or run every step in order with the Prefect orchestrator, which compares the result with the current model:
+```powershell
+python -m src.orchestration.flow         # see docs/orchestration.md
+```
 To promote a new model: copy it to `models/`, then `dvc add models` and `dvc push`.
 
 ## Run the app
@@ -68,6 +72,7 @@ To promote a new model: copy it to `models/`, then `dvc add models` and `dvc pus
 docker compose up -d --build
 ```
 Website: http://localhost:8080 · API docs: http://localhost:8000/docs · see [`docs/deployment.md`](docs/deployment.md).
+Monitoring: Grafana http://localhost:3001 · Prometheus http://localhost:9090 · see [`docs/monitoring.md`](docs/monitoring.md).
 
 ## Tests & lint
 ```powershell

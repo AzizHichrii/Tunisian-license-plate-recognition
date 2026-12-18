@@ -1,0 +1,48 @@
+# Alert rules. See them at http://localhost:9090/alerts (no e-mail / Slack notification configured).
+groups:
+  - name: platereco
+    rules:
+      - alert: ApiDown
+        expr: up{job="platereco-api"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "The API does not answer (check: docker compose logs api)"
+
+      - alert: ModelsNotLoaded
+        expr: platereco_models_loaded == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "YOLO / CRNN weights are missing: /predict is disabled (run dvc pull, then rebuild)"
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status="5xx"}[5m]))
+            / sum(rate(http_requests_total[5m])) > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "More than 5% of the requests fail with a server error"
+
+      - alert: SlowInference
+        expr: histogram_quantile(0.95, sum by (le) (rate(platereco_inference_seconds_bucket[10m]))) > 2
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Detection + OCR takes more than 2 s for the slowest 5% of the images"
+
+      - alert: LowOcrConfidence       # possible data drift: investigate, not a proof of lower accuracy
+        expr: |
+          sum(rate(platereco_ocr_confidence_sum[1h])) / sum(rate(platereco_ocr_confidence_count[1h])) < 0.8
+            and sum(increase(platereco_ocr_confidence_count[1h])) > 20
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Average OCR confidence is below 0.8 over the last hour"
+
+      - alert: ValleyUnavailable
+        expr: sum(increase(platereco_valley_questions_total{outcome="unavailable"}[15m])) > 3
+        labels: {severity: warning}
+        annotations:
+          summary: "Valley often fails: Gemini quota reached or service unreachable"

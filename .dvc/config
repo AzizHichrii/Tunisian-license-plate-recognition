@@ -3,4 +3,4 @@
 ['remote "localstore"']
     url = C:\dvc-storage\tunisian-lpr
 ['remote "dagshub"']
-    url = https://dagshub.com/AzizHichrii/Tunisian-license-plate-recognition.dvc
+    url = https://dagshub.com/<ton-nom>/Tunisian-license-plate-recognition.dvc
